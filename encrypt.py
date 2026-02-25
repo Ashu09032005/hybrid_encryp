@@ -1,7 +1,7 @@
 import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from Crypto.Protocol.SecretSharing import Shamir
-
+##Use AES algorithm in GCM mode with this key.
 def encrypt_file(input_file, output_file, n=5, k=3):
 
     # Read file
@@ -10,9 +10,10 @@ def encrypt_file(input_file, output_file, n=5, k=3):
 
     # Generate AES key
     key = AESGCM.generate_key(bit_length=256)
+    ##AES-GCM encryption engine using that key(cipher txt object)
     aesgcm = AESGCM(key)
 
-    # Generate nonce
+    # Generate nonce (Nonce = Number used once)Must be unique for every encryption 12bytes=96bits
     nonce = os.urandom(12)
 
     # Encrypt file
