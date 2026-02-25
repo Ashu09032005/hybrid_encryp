@@ -1,43 +1,36 @@
 import os
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.asymmetric import padding
-from cryptography.hazmat.primitives import serialization, hashes
+from Crypto.Protocol.SecretSharing import Shamir
 
-def encrypt_file(input_file, output_file, public_key_file):
-    # Read file contents    
-    data = open(input_file, "rb").read()
+def encrypt_file(input_file, output_file, n=5, k=3):
 
-    # Generate AES key and nonce
+    # Read file
+    with open(input_file, "rb") as f:
+        data = f.read()
+
+    # Generate AES key
     key = AESGCM.generate_key(bit_length=256)
     aesgcm = AESGCM(key)
+
+    # Generate nonce
     nonce = os.urandom(12)
 
-    # Encrypt data
+    # Encrypt file
     ciphertext = aesgcm.encrypt(nonce, data, None)
 
-    # Load RSA public key
-    public_key = serialization.load_pem_public_key(open(public_key_file, "rb").read())
+    # Split AES key using Shamir
+    shares = Shamir.split(k, n, key)
 
-    # Encrypt AES key using RSA
-    enc_key = public_key.encrypt(
-        key,
-        padding.OAEP(
-            mgf=padding.MGF1(algorithm=hashes.SHA256()),
-            algorithm=hashes.SHA256(),
-            label=None
-        )
-    )
-
-    # Write encrypted file
+    # Save encrypted file (ONLY nonce + ciphertext)
     with open(output_file, "wb") as f:
-        f.write(len(enc_key).to_bytes(2, "big"))
-        f.write(enc_key)
         f.write(nonce)
         f.write(ciphertext)
 
-    print(f"✅ File '{input_file}' encrypted successfully → '{output_file}'")
+    # Save shares to text files
+    os.makedirs("shares", exist_ok=True)
+    for idx, share in shares:
+        with open(f"shares/share_{idx}.txt", "w") as s:
+            s.write(f"{idx}:{share.hex()}")
 
-if __name__ == "__main__":
-    encrypt_file("samples/test.txt", "samples/output.enc", "keys/public_key.pem")
-    
-
+    print("✅ File encrypted successfully.")
+    print(f"AES key split into {n} shares (minimum {k} required).")
